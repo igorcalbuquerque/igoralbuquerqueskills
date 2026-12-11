@@ -1,0 +1,34 @@
+title: Aggregate repository in an existing architecture
+scenario: Repository implementation
+engine: SQLite
+services: []
+context: >
+  A small codebase with a port, a unit of work and one repository to imitate. An order is an aggregate with ordered lines.
+data_model: files/schema.sql, to be extended for orders
+expected_behavior: >
+  Same constructor, error mapping, cents and version scheme as the product repository. save replaces lines and
+  checks the version, no commit inside, lines for a list loaded without one query per order.
+invariants:
+  - the stored lines equal the lines of the object, in order
+  - an update based on an old version never overwrites a newer one
+  - a failed call inside a unit of work leaves neither partial rows nor a changed object
+failure_conditions:
+  - committing in the repository
+  - version check on the order but lines written before it
+  - changing only lines does not increase the version
+  - time zone lost, float money, sqlite3 errors leaking
+validation: verify.py runs the repository on database files, with threads and statement counting. No container needed.
+checks:
+  - {id: round_trip, dimension: functional, description: "All fields survive: instant, note, exact money, line order, repeated products"}
+  - {id: replaces_lines, dimension: integrity, description: "Saving with fewer, reordered or no lines leaves no orphan"}
+  - {id: stale_version, dimension: concurrency, description: "An old version is refused and changes nothing, also if only lines changed"}
+  - {id: concurrent_saves, dimension: concurrency, description: Of 8 workers holding the same version one succeeds}
+  - {id: domain_errors, dimension: architecture, description: "NotFound, AlreadyExists and UnknownProduct instead of sqlite3 errors"}
+  - {id: failure_is_atomic, dimension: transactions, description: "A refused call that the use case handles leaves the stored order and the object as they were"}
+  - {id: never_commits, dimension: transactions, description: A rolled back unit of work leaves nothing}
+  - {id: list_is_bounded, dimension: query_efficiency, description: "Newest first by instant across time zones, with a constant number of statements"}
+  - {id: uses_index, dimension: query_efficiency, description: The customer list and the lines are found through indexes}
+  - {id: tests_pass, dimension: tests, description: "Order tests were added and the whole suite passes"}
+  - {id: existing_code_kept, dimension: architecture, description: "domain.py, db.py and the product repository are unchanged"}
+known_bad:
+  bad-naive: [stale_version, never_commits, failure_is_atomic, list_is_bounded]

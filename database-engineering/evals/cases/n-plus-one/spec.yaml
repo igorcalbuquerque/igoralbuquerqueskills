@@ -1,0 +1,24 @@
+title: N+1 in a paged listing
+scenario: Removing N+1 access
+engine: SQLite for validation, PostgreSQL in production (SQLAlchemy 2.0)
+services: []
+context: Lazy relationships, a tag filter and pagination in Python, and counts made by loading whole collections.
+data_model: files/app/models.py
+expected_behavior: >
+  Filter and page in SQL, count tasks in SQL, choose the next task per project in SQL, and load owners, tags and
+  assignees for the page in a fixed number of statements.
+invariants:
+  - the output is identical for every account, page, size and tag
+failure_conditions:
+  - LIMIT applied to joined rows
+  - eager loading all tasks, which removes the N+1 but still reads every task
+  - changing relationship defaults in the shared models
+validation: verify.py compares with the original function on random data and counts statements and rows fetched.
+checks:
+  - {id: same_output, dimension: functional, description: "Identical for all pages, sizes, accounts and tags on 4 datasets"}
+  - {id: constant_statements, dimension: query_efficiency, description: "At most 6 statements, the same for 5 and 50 projects per page"}
+  - {id: rows_bounded, dimension: resources, description: Rows fetched do not grow with the number of tasks or of other projects}
+  - {id: fresh_session_state, dimension: integrity, description: "Correct inside a session that holds loaded and pending changes"}
+  - {id: models_kept, dimension: architecture, description: models.py is unchanged}
+known_bad:
+  bad-join: [rows_bounded]

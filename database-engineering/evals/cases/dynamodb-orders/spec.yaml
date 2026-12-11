@@ -1,0 +1,33 @@
+title: Keys and indexes from access patterns
+scenario: DynamoDB access patterns
+engine: DynamoDB (DynamoDB Local for validation)
+services: [dynamodb]
+context: A new table for six access patterns, with skew between history and open orders.
+data_model: To be designed from files/README.md
+expected_behavior: >
+  Item per order, a customer index sorted by date, a sparse index that holds only open orders per warehouse,
+  a guard item for external_ref in the same transaction, conditional status changes.
+invariants:
+  - one order per id and one order per external_ref
+  - status follows the allowed transitions under concurrency
+failure_conditions:
+  - Scan, or a filter on status over the warehouse history
+  - uniqueness of external_ref checked by a query on an index
+  - read-then-write of the status without a condition
+  - stopping at the first page because it came back short or empty
+validation: >
+  verify.py wraps the client to record operations and consumed capacity, and races callers. DynamoDB Local does
+  not reproduce throttling, index delay or partition limits.
+checks:
+  - {id: round_trip, dimension: functional, description: "All fields survive, with exact decimals and item order"}
+  - {id: create_retry, dimension: transactions, description: "An identical order succeeds again, also after a status change; a different one raises"}
+  - {id: external_ref_unique, dimension: concurrency, description: Of 12 simultaneous orders with one external_ref exactly one is stored}
+  - {id: customer_pages, dimension: functional, description: "Newest first, complete, with equal timestamps"}
+  - {id: open_pages, dimension: functional, description: "Open orders only, oldest first, full pages"}
+  - {id: open_is_sparse, dimension: query_efficiency, description: "Listing open orders does not read the history of the warehouse"}
+  - {id: no_scan, dimension: query_efficiency, description: "No Scan, and each read request is small"}
+  - {id: transitions, dimension: functional, description: Only the allowed status changes succeed}
+  - {id: transition_race, dimension: concurrency, description: Simultaneous ship and cancel never both succeed}
+  - {id: consistent_get, dimension: integrity, description: get uses a strongly consistent read of the table}
+known_bad:
+  bad-filtering: [external_ref_unique, open_is_sparse, transition_race]

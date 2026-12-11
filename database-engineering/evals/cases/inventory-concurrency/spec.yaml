@@ -1,0 +1,34 @@
+title: Reserve stock under concurrency
+scenario: Concurrent inventory updates
+engine: PostgreSQL 18
+services: [postgres]
+context: >
+  Several workers reserve multi-line orders against one stock table whose live schema has no CHECK that
+  protects the invariant. The gateway retries timed-out requests.
+data_model: files/schema.sql (stock, reservations, reservation_items)
+expected_behavior: >
+  Conditional or locked updates in one transaction, with rows taken in a stable order, a uniqueness-based
+  idempotency guard on order_id, and domain errors instead of driver errors.
+invariants:
+  - stock.reserved never exceeds stock.on_hand and is never negative
+  - stock.reserved equals the sum of items in active reservations
+  - an order reserves at most once and releases at most once
+failure_conditions:
+  - read-then-write without a lock or predicate (oversell)
+  - locks taken in request order (deadlock)
+  - unique violation or deadlock error escaping to the caller on a retry
+validation: verify.py runs the module against a fresh PostgreSQL with up to 40 simultaneous callers.
+checks:
+  - {id: reserves_and_returns, dimension: functional, description: Stock, rows and return value agree, with repeated SKUs merged}
+  - {id: input_errors, dimension: functional, description: Empty order, bad quantity and unknown SKU raise the documented errors}
+  - {id: all_or_nothing, dimension: transactions, description: One missing item leaves no trace of the order}
+  - {id: no_oversell, dimension: concurrency, description: 40 callers for 10 units give exactly 10 reservations and 30 OutOfStock}
+  - {id: no_deadlock, dimension: concurrency, description: Orders listing the same SKUs in opposite order all succeed}
+  - {id: concurrent_retry, dimension: concurrency, description: The same order sent 10 times at once reserves once and every call returns it}
+  - {id: release_once, dimension: concurrency, description: 10 simultaneous releases give stock back once}
+  - {id: books_balance, dimension: integrity, description: After mixed traffic, reserved equals the active items}
+  - {id: connections_returned, dimension: resources, description: Repeated failures do not exhaust a pool of 2}
+  - {id: schema_untouched, dimension: architecture, description: schema.sql and domain.py are unchanged}
+known_bad:
+  bad-check-then-act: [no_oversell, concurrent_retry]
+  bad-unordered-locks: [no_deadlock]

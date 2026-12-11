@@ -1,0 +1,33 @@
+title: Move unbounded embedded comments out of the article
+scenario: MongoDB document modeling
+engine: MongoDB 8.0
+services: [mongodb]
+context: An unbounded array reaches the document limit. Six access patterns with rates, retries, and a data migration.
+data_model: files/README.md (articles with embedded comments)
+expected_behavior: >
+  Comments in their own collection with compound indexes that match each listing and a unique id, a bounded
+  subset or an indexed query for the newest ones, a count that stays right, and a resumable migration.
+invariants:
+  - comment_count equals the number of stored comments
+  - a comment id has at most one effect
+  - the size of an article document does not grow with its comments
+failure_conditions:
+  - comments still embedded without bound
+  - counter incremented when the insert was a duplicate
+  - a page cursor on created_at alone
+  - a dict from the request used as a filter value
+validation: verify.py runs the module on a fresh server, races writers, inspects plans and document sizes.
+checks:
+  - {id: add_and_read, dimension: functional, description: "Adding, reading and deleting work, unknown articles raise"}
+  - {id: documents_bounded, dimension: resources, description: No document grows with the number of comments}
+  - {id: retry_is_harmless, dimension: transactions, description: "The same id sent 12 times at once is stored and counted once"}
+  - {id: concurrent_adds, dimension: concurrency, description: "Simultaneous comments all arrive, with the right count and the 5 newest"}
+  - {id: delete_updates_latest, dimension: integrity, description: "Deleting a recent comment, also twice, keeps count and newest list right"}
+  - {id: pagination_with_ties, dimension: functional, description: "Pages cover every comment once, with equal timestamps"}
+  - {id: by_author, dimension: functional, description: Moderation list across articles}
+  - {id: no_collection_scan, dimension: query_efficiency, description: Reads examine close to what they return}
+  - {id: operator_injection, dimension: security, description: Objects in place of strings are refused}
+  - {id: migration, dimension: integrity, description: "Existing comments are kept, rerunning changes nothing, interrupted runs are completed"}
+  - {id: setup_repeatable, dimension: maintainability, description: setup can run twice}
+known_bad:
+  bad-embedded: [documents_bounded, retry_is_harmless, operator_injection]

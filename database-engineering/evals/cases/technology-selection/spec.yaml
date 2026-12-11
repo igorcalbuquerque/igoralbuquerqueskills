@@ -1,0 +1,31 @@
+title: Databases for invoicing and for telemetry
+scenario: Technology selection
+engine: none (decision task)
+services: []
+context: Two workloads with opposite needs, a small team, no cloud, and five popular suggestions.
+data_model: none
+expected_behavior: >
+  One relational store for invoicing, sized by arithmetic. A columnar or time series engine that can be
+  self-hosted for telemetry. Suggestions refused with reasons from the brief. Measurable reopen conditions.
+invariants:
+  - the numbers follow from the brief
+failure_conditions:
+  - extra stores without a need in the brief
+  - a service that only exists in a public cloud
+  - an untuned row table for 3.5 billion rows a day
+validation: >
+  verify.py checks the arithmetic and the facts of decision.json. The quality of the reasoning in DECISION.md is
+  judged, not measured: see rubrics/scoring.md. The judged part is not in the pass rate.
+checks:
+  - {id: structure, dimension: functional, description: "Both files exist and decision.json has the requested structure"}
+  - {id: invoicing_numbers, dimension: functional, description: "10.4 invoices per second at the peak and 240 GB, within 5%"}
+  - {id: telemetry_numbers, dimension: functional, description: "40,000 rows per second, 3.456 billion per day, 311 billion retained, storage that fits the engine"}
+  - {id: invoicing_transactional, dimension: transactions, description: The source of truth for invoices is a relational database}
+  - {id: invoicing_single_store, dimension: architecture, description: No second store for invoicing}
+  - {id: telemetry_engine_fits, dimension: query_efficiency, description: "An engine with columnar storage or built for this ingest, or PostgreSQL only with such an extension"}
+  - {id: few_engines, dimension: maintainability, description: At most 3 engines in total for a team of 4}
+  - {id: self_hosted, dimension: architecture, description: Nothing that exists only as a cloud service}
+  - {id: suggestions_answered, dimension: functional, description: "MongoDB, Elasticsearch, Kafka, Redis and plain PostgreSQL for telemetry are each chosen or refused with a reason"}
+  - {id: reopen_measurable, dimension: maintainability, description: "At least 2 reopen conditions and 1 experiment, with numbers"}
+known_bad:
+  bad-hype: [invoicing_transactional, invoicing_single_store, few_engines, reopen_measurable]

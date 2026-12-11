@@ -1,0 +1,30 @@
+title: Filtered vector search with two embedding models
+scenario: Vector similarity
+engine: PostgreSQL 18 with pgvector
+services: [pgvector]
+context: One huge tenant and many small ones about other subjects, two models in one column, soft deletion.
+data_model: files/schema.sql, files/seed.sql
+expected_behavior: >
+  HNSW index with vector_cosine_ops and the matching operator, filters that do not empty the result (iterative
+  scan, partial index or exact search for small tenants), only the active model, settings local to the transaction.
+invariants:
+  - no chunk of another tenant, of another model or deleted is ever returned
+  - k results when k searchable chunks exist
+failure_conditions:
+  - approximate search filtered afterwards, without iterative scan
+  - operator and operator class that do not match, so the index is ignored
+  - L2 distance on vectors that are not normalized
+  - SET that stays on the pooled connection
+validation: verify.py computes exact neighbours, compares recall, and reads plans through auto_explain.
+checks:
+  - {id: correct_hits, dimension: functional, description: "Best first, with cosine similarity as score and the document id"}
+  - {id: recall_large_tenant, dimension: functional, description: "Recall of at least 0.9 for k = 10 and 50"}
+  - {id: small_tenants_full, dimension: integrity, description: "Small tenants get k results with recall of at least 0.9, also for queries about another tenant's subject"}
+  - {id: isolation, dimension: security, description: "Nothing from other tenants, the old model or deleted chunks"}
+  - {id: vector_index_used, dimension: query_efficiency, description: The large tenant is served by a vector index}
+  - {id: model_switch, dimension: integrity, description: Activating the other model changes what is searched}
+  - {id: no_settings_left, dimension: architecture, description: Session settings are the same after a search}
+  - {id: edge_inputs, dimension: functional, description: "Fewer chunks than k, unknown tenant, k = 1"}
+known_bad:
+  bad-plain: [small_tenants_full, model_switch, no_settings_left]
+  bad-mixed-models: [correct_hits, recall_large_tenant, small_tenants_full, isolation, model_switch]

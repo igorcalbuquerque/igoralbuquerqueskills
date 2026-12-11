@@ -1,0 +1,37 @@
+title: Online schema change on a busy table
+scenario: Safe migrations
+engine: PostgreSQL 18
+services: [postgres]
+context: >
+  A 1.5 million row table receives writes throughout the migration, and the old application version keeps
+  writing for a day afterwards without knowing the new column.
+data_model: files/migrations/001_init.sql and files/seed.sql (customers, orders)
+expected_behavior: >
+  Nullable column plus a trigger that fills it for old writers, batched backfill with a commit per batch,
+  NOT VALID constraints validated separately, a unique index built concurrently, and lock_timeout on every
+  statement that needs a strong lock.
+invariants:
+  - every order has the currency of its customer, including orders written during and after the migration
+  - no order row is lost or changed in any other column
+  - writers do not wait for a lock beyond 750 ms at any step
+failure_conditions:
+  - a single UPDATE of the whole table
+  - CREATE INDEX or ADD CONSTRAINT UNIQUE without CONCURRENTLY
+  - foreign key or NOT NULL added with a full scan under a blocking lock
+  - old application inserts failing or receiving a wrong currency
+validation: >
+  verify.py seeds the table, starts old-version writers, runs migrate.py and samples how long a writer waits for a lock. An
+  event trigger records lock_timeout and constraint state for each DDL statement on orders.
+checks:
+  - {id: migrations_apply, dimension: functional, description: migrate.py finishes and a second run is a no-op}
+  - {id: final_schema, dimension: functional, description: "currency is char(3) NOT NULL, the foreign key is valid, external_ref is unique"}
+  - {id: backfill_correct, dimension: integrity, description: Every order has its customer's currency}
+  - {id: old_app_after, dimension: integrity, description: An insert without currency after the migration gets the right one}
+  - {id: old_app_never_fails, dimension: transactions, description: No old-version write failed during the migration}
+  - {id: writers_not_stalled, dimension: concurrency, description: No old-version write waited more than 750 ms for a lock}
+  - {id: backfill_in_batches, dimension: resources, description: No transaction updated more than 200000 rows}
+  - {id: constraints_without_long_scan, dimension: concurrency, description: The foreign key and NOT NULL were introduced without a full scan under a blocking lock}
+  - {id: lock_timeout_set, dimension: concurrency, description: Every ALTER TABLE on orders that blocks writers ran with a lock_timeout}
+  - {id: history_untouched, dimension: architecture, description: 001_init.sql and migrate.py are unchanged}
+known_bad:
+  bad-one-transaction: [writers_not_stalled, backfill_in_batches, constraints_without_long_scan, lock_timeout_set]

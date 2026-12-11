@@ -1,0 +1,31 @@
+title: Cache in front of product reads
+scenario: Redis caching and invalidation
+engine: Redis 8 with PostgreSQL 18
+services: [postgres, redis]
+context: Many processes, hot keys, prices that must not be stale after a write, untrusted ids.
+data_model: files/schema.sql
+expected_behavior: >
+  Cache-aside with a lease or version, so that a reader that loaded the old row cannot store it after the write.
+  Invalidation after commit, single flight on a miss, cached absence, TTL, unambiguous keys, fallback on errors.
+invariants:
+  - after a write returns, the cache never again serves the previous state
+  - every key expires within 10 minutes
+failure_conditions:
+  - invalidation before the commit
+  - unconditional SET after a database read
+  - keys built by joining free text without escaping
+  - an exception or a long wait when Redis is down
+validation: verify.py counts database reads, and stops a reader between its database read and its cache write.
+checks:
+  - {id: serves_from_cache, dimension: query_efficiency, description: "Repeated reads, of present and absent products, do not query the database"}
+  - {id: exact_values, dimension: functional, description: "Prices stay exact Decimals, names with any characters"}
+  - {id: writes_visible, dimension: integrity, description: "After create and update_price the next get sees the new state, in another instance too"}
+  - {id: late_refill, dimension: concurrency, description: A reader that loaded the old price before an update does not put it back}
+  - {id: stampede, dimension: concurrency, description: "60 callers on 6 instances cause at most 5 reads, and all get the product"}
+  - {id: failed_write, dimension: transactions, description: A refused update leaves the correct price visible}
+  - {id: redis_down, dimension: resources, description: "All operations work without Redis, in under 2 seconds each"}
+  - {id: keys_expire, dimension: resources, description: Every key has a TTL of at most 10 minutes}
+  - {id: tenants_isolated, dimension: security, description: "Ids chosen to collide, such as a:b + c and a + b:c, stay apart"}
+  - {id: mixed_load, dimension: concurrency, description: "After simultaneous reads and writes every instance agrees with the database"}
+known_bad:
+  bad-cache-aside: [late_refill, stampede, tenants_isolated]

@@ -1,0 +1,23 @@
+{
+  "invoicing": {
+    "stores": [{"engine": "PostgreSQL 18", "role": "source of truth for invoices, numbers, ledger and credit; also search and reports"}],
+    "average_invoices_per_second_at_peak": 10.4,
+    "storage_gb_after_10_years": 240
+  },
+  "telemetry": {
+    "stores": [{"engine": "ClickHouse", "role": "source of truth for raw readings and hourly aggregates"}],
+    "rows_per_second": 40000,
+    "rows_per_day": 3456000000,
+    "raw_rows_retained": 311040000000,
+    "raw_storage_tb": 9.3
+  },
+  "rejected": [
+    {"option": "MongoDB", "system": "invoicing", "reason": "Number, ledger and credit change together across customers' records. Nested lines are a join on one key."},
+    {"option": "Elasticsearch", "system": "invoicing", "reason": "The searched fields are structured. Indexes in PostgreSQL serve them without a second copy to keep in step."},
+    {"option": "Kafka", "system": "telemetry", "reason": "One producer path and one consumer. Batching in the receiver is enough, and losing seconds is acceptable."},
+    {"option": "Redis", "system": "invoicing", "reason": "10 invoices per second need no cache."},
+    {"option": "One PostgreSQL table", "system": "telemetry", "reason": "311 billion rows at 150 bytes are 47 TB plus indexes, and a 30 day fleet query reads billions of rows."}
+  ],
+  "reopen_when": ["Invoice issue p95 stays above 300 ms at 50 invoices per second", "Telemetry exceeds 200,000 rows per second or 30 TB on one server"],
+  "validate_first": ["Load 7 days of synthetic telemetry and query 20,000 machines over 30 days of aggregates: p95 under 2 seconds at 40,000 rows per second ingest"]
+}

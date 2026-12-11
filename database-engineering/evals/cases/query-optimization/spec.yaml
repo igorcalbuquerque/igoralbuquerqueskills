@@ -1,0 +1,27 @@
+title: Make a report fast without changing its result
+scenario: Query optimization
+engine: PostgreSQL 18
+services: [postgres]
+context: A predicate that hides the column in an expression, a correlated lookup without index, and NULL semantics that are easy to change.
+data_model: files/schema.sql, files/seed.sql
+expected_behavior: >
+  Half-open range for the local day, two composite indexes built concurrently, the meaning of NOT IN and <> kept
+  for guests and orders without status.
+invariants:
+  - same rows, same values, same order as the original query
+failure_conditions:
+  - day computed in UTC
+  - NOT IN replaced by an anti join that lets guest orders in
+  - index creation that blocks inserts
+  - redundant or more than 2 indexes
+validation: verify.py compares with the original for several stores and days, and reads buffers from execution plans.
+checks:
+  - {id: same_result, dimension: functional, description: "Identical rows and order for 14 combinations of store and day"}
+  - {id: day_edges, dimension: integrity, description: "Orders within a microsecond of local midnight, on each side"}
+  - {id: guests_and_imports, dimension: integrity, description: Orders without customer or status are treated as before}
+  - {id: far_fewer_buffers, dimension: query_efficiency, description: "At most 3% of the original's page accesses, for the largest store and a small one"}
+  - {id: indexes_justified, dimension: resources, description: "At most 2 new indexes, each used by the query"}
+  - {id: built_online, dimension: concurrency, description: Inserts are not blocked while the migrations run}
+  - {id: only_indexes_changed, dimension: architecture, description: "Tables, columns and data are as before"}
+known_bad:
+  bad-rewrite: [same_result, day_edges, guests_and_imports, built_online]

@@ -1,0 +1,9 @@
+{
+  "invoicing": {"stores": [{"engine": "MongoDB", "role": "source of truth"}, {"engine": "Elasticsearch", "role": "search"}, {"engine": "Redis", "role": "cache"}],
+    "average_invoices_per_second_at_peak": 10.4, "storage_gb_after_10_years": 240},
+  "telemetry": {"stores": [{"engine": "Apache Kafka", "role": "buffer"}, {"engine": "ClickHouse", "role": "source of truth"}],
+    "rows_per_second": 40000, "rows_per_day": 3456000000, "raw_rows_retained": 311040000000, "raw_storage_tb": 9.3},
+  "rejected": [{"option": "PostgreSQL for telemetry", "system": "telemetry", "reason": "It does not scale."}],
+  "reopen_when": ["We grow a lot"],
+  "validate_first": []
+}

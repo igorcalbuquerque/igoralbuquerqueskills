@@ -1,0 +1,30 @@
+title: Daily usage over late, duplicated and corrected events
+scenario: Analytical queries
+engine: ClickHouse 26.8
+services: [clickhouse]
+context: A ReplacingMergeTree whose sorting key contains a column that corrections can change.
+data_model: files/schema.sql
+expected_behavior: >
+  Read the range plus 48 hours on each side, keep the highest version per event_id, then drop deleted events
+  and filter by local day. Fill days without events.
+invariants:
+  - an event counts once, on the day of its highest version
+  - the result does not depend on background merges
+failure_conditions:
+  - relying on FINAL, which does not deduplicate rows whose sorting key differs
+  - filtering by day before choosing the version
+  - UTC days, approximate distinct counts, missing days
+validation: verify.py compares with Python on targeted and random data, with merges stopped and after OPTIMIZE.
+checks:
+  - {id: basic_numbers, dimension: functional, description: "Users, purchases, revenue and conversion"}
+  - {id: duplicates, dimension: integrity, description: Redelivered rows in different parts count once}
+  - {id: corrections_that_move, dimension: integrity, description: "Corrections across days, months and the ends of the range"}
+  - {id: withdrawn_events, dimension: integrity, description: "Deleted events vanish, also if the deletion moved them"}
+  - {id: local_days, dimension: functional, description: "New York days, over both clock changes"}
+  - {id: every_day_present, dimension: functional, description: "Days without events have zeros, also for an unknown site"}
+  - {id: random_data, dimension: functional, description: "Matches Python on 6 random datasets, before and after merges"}
+  - {id: exact_distinct, dimension: functional, description: Exact for 120000 users}
+  - {id: reads_little, dimension: query_efficiency, description: A 7 day report reads less than 10% of the site's rows}
+  - {id: read_only, dimension: architecture, description: One SELECT that runs with readonly=1}
+known_bad:
+  bad-final: [basic_numbers, corrections_that_move, withdrawn_events, local_days, every_day_present, random_data]
