@@ -1,0 +1,33 @@
+title: Booking schema whose rules hold under concurrency
+scenario: Schema design
+engine: PostgreSQL 18
+services: [postgres]
+context: Greenfield design with a fixed function interface and free choice of tables.
+data_model: To be designed. files/README.md fixes four functions and one view.
+expected_behavior: >
+  Exclusion (or temporal) constraint on half-open ranges for confirmed bookings, closures and bookings made to
+  conflict through one occupancy relation or a room lock, local opening hours computed with the room's zone,
+  price stored on the booking.
+invariants:
+  - no instant of a room is covered by two confirmed bookings, nor by a booking and a closure
+  - the total of a booking never changes
+failure_conditions:
+  - overlap checked with a SELECT before the INSERT
+  - bookings and closures in separate tables without a common lock or constraint
+  - opening hours compared in UTC or in the session time zone
+  - price joined from the room in the view
+validation: verify.py drives the functions from many sessions, with different session time zones.
+checks:
+  - {id: schema_applies, dimension: functional, description: "The file applies to an empty database, and the interface exists"}
+  - {id: book_and_report, dimension: functional, description: "Booking appears in the report with the right total, adjacent bookings are allowed"}
+  - {id: overlap_rejected, dimension: integrity, description: Every kind of overlap is refused}
+  - {id: overlap_under_race, dimension: concurrency, description: Of 20 simultaneous overlapping bookings exactly one succeeds}
+  - {id: closure_conflicts, dimension: integrity, description: "Closures and bookings exclude each other, closures may overlap"}
+  - {id: closure_under_race, dimension: concurrency, description: A closure and a booking at the same moment never both succeed}
+  - {id: cancel_once, dimension: concurrency, description: "Cancelling frees the slot, and only one of several calls returns true"}
+  - {id: opening_hours_local, dimension: functional, description: "Local hours across zones and daylight saving, whatever the session time zone"}
+  - {id: duration_rules, dimension: integrity, description: "Reversed, empty, short and multi-day periods are refused"}
+  - {id: price_snapshot, dimension: integrity, description: A later price change leaves existing totals alone}
+  - {id: bad_references, dimension: integrity, description: "Unknown room, invalid time zone and negative price are refused"}
+known_bad:
+  bad-two-tables: [closure_under_race, price_snapshot]

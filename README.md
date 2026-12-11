@@ -20,6 +20,7 @@ These skills are practical, direct, and provider-agnostic. They do not depend on
 - `professor`: pragmatic, focused, ADHD-friendly teaching that explains topics with the simplicity of teaching a 7-year-old child.
 - `postmortem`: blameless incident postmortems with a sourced timeline, impact, root cause chain, and actions that change the system so the failure does not come back.
 - `dependency-upgrade`: library and tool upgrades in small verified steps, based on the real changelog, with the lockfile kept and a one-line rollback.
+- `database-engineering`: persistence work verified against a real database, from choosing a store and modeling data to queries, repositories, transactions, migrations, caching, and tuning. Covers 10 paradigms and 22 engines. See [its README](database-engineering/README.md).
 
 ## Installation
 
@@ -129,6 +130,7 @@ pragmatic-planning/SKILL.md
 professor/SKILL.md
 postmortem/SKILL.md
 dependency-upgrade/SKILL.md
+database-engineering/SKILL.md
 ```
 
 ## Contributing
@@ -168,6 +170,7 @@ As skills foram escritas para serem práticas, diretas e independentes de proved
 - `professor`: ensino pragmático, focado e amigável para TDAH que explica assuntos com a simplicidade de ensinar uma criança de 7 anos.
 - `postmortem`: postmortem de incidente sem culpados, com linha do tempo baseada em fontes, impacto, cadeia de causa raiz e ações que mudam o sistema para a falha não voltar.
 - `dependency-upgrade`: atualização de bibliotecas e ferramentas em passos pequenos e verificados, baseada no changelog real, mantendo o lockfile e com rollback de uma linha.
+- `database-engineering`: trabalho de persistência verificado em um banco real, da escolha do banco e modelagem de dados até queries, repositórios, transações, migrations, cache e tuning. Cobre 10 paradigmas e 22 engines. Veja [o README dela](database-engineering/README.md), em inglês.
 
 ## Como Instalar
 
@@ -277,6 +280,7 @@ pragmatic-planning/SKILL.md
 professor/SKILL.md
 postmortem/SKILL.md
 dependency-upgrade/SKILL.md
+database-engineering/SKILL.md
 ```
 
 ## Contribuindo

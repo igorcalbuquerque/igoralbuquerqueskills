@@ -1,0 +1,5 @@
+# Everything the scripts and their tests import. Single scripts need only their own header.
+sqlglot==30.40.0
+PyYAML>=6.0.2,<7
+markdown-it-py>=3,<5
+pytest>=8,<10

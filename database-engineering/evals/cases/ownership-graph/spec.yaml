@@ -1,0 +1,27 @@
+title: Ownership chains with cycles and dense layers
+scenario: Graph traversal
+engine: Neo4j 5 Community
+services: [neo4j]
+context: Concurrent importers and traversals whose number of paths is exponential.
+data_model: files/README.md
+expected_behavior: >
+  Uniqueness constraint behind MERGE, managed transactions with retries, parameters for values, a validated
+  integer for the depth, and traversals that visit nodes instead of enumerating paths.
+invariants:
+  - one node per company id and one OWNS per pair
+failure_conditions:
+  - variable-length pattern that enumerates all paths
+  - MERGE without a uniqueness constraint
+  - depth or id placed in the query text unchecked
+validation: verify.py compares with a breadth-first search in Python and times a layered graph with 10^10 paths.
+checks:
+  - {id: set_and_get, dimension: functional, description: "Values are stored exactly and replaced, unknown pairs give None"}
+  - {id: input_rejected, dimension: integrity, description: "Percent out of range, self ownership and bad depths raise ValueError and write nothing"}
+  - {id: concurrent_imports, dimension: concurrency, description: Overlapping importers create no duplicates and lose no call}
+  - {id: distances, dimension: functional, description: "Same as a breadth-first search on random graphs with cycles, for several depths"}
+  - {id: chain, dimension: functional, description: "Chains are valid, shortest, directed, or None"}
+  - {id: hostile_ids, dimension: security, description: Cypher inside ids and depths is data}
+  - {id: anchored_by_index, dimension: query_efficiency, description: A uniqueness constraint on Company.id exists and setup can be repeated}
+  - {id: dense_group, dimension: query_efficiency, description: "Holdings and chain in a group of 12 full layers answer within 10 seconds"}
+known_bad:
+  bad-paths: [concurrent_imports, dense_group, anchored_by_index]

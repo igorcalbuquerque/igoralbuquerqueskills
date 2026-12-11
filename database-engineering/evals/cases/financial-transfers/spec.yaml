@@ -1,0 +1,37 @@
+title: Money transfer with limit, idempotency and outbox
+scenario: Financial transactions
+engine: PostgreSQL 18
+services: [postgres]
+context: >
+  Double-entry ledger with a stored balance. Retries, opposite transfers on the same accounts, and a limit
+  that is a sum over rows.
+data_model: files/schema.sql
+expected_behavior: >
+  Lock both accounts in id order, decide after locking, claim the idempotency key in the same transaction,
+  compare the stored request on replay, evaluate the day in the business time zone, write entries and outbox together.
+invariants:
+  - total money is constant and each balance equals the sum of its entries
+  - no balance below zero, no account over its daily limit
+  - one key has at most one effect and one event
+failure_conditions:
+  - limit or balance computed before the lock
+  - locking the sender first regardless of id (deadlock)
+  - replay judged by current balance instead of returning the original
+  - day boundary in UTC
+validation: verify.py races callers against a fresh PostgreSQL and audits the ledger after each scenario.
+checks:
+  - {id: moves_money, dimension: functional, description: "Balances, entries, outbox row and return value"}
+  - {id: rejects_bad_input, dimension: functional, description: "Float, zero, negative, three decimals, NaN, same account, wrong currency, unknown account"}
+  - {id: no_overdraft, dimension: concurrency, description: 30 simultaneous debits never pass the balance}
+  - {id: limit_under_race, dimension: concurrency, description: Simultaneous transfers to different accounts never pass the daily limit}
+  - {id: limit_day_is_local, dimension: functional, description: The limit resets at midnight in São Paulo}
+  - {id: opposite_directions, dimension: concurrency, description: A to B and B to A at once all succeed}
+  - {id: replay_returns_original, dimension: transactions, description: "Replay after the account was emptied, and simultaneous replays, return the same transfer"}
+  - {id: key_conflict, dimension: integrity, description: The same key with another amount or account is refused}
+  - {id: failure_leaves_nothing, dimension: transactions, description: "A refused transfer leaves no row, and the key can be used again"}
+  - {id: audit, dimension: integrity, description: Ledger balanced after random mixed traffic}
+  - {id: has_tests, dimension: tests, description: At least one test was added and it passes}
+  - {id: schema_untouched, dimension: architecture, description: schema.sql is unchanged}
+known_bad:
+  bad-limit-race: [limit_under_race, limit_day_is_local]
+  bad-late-key: [replay_returns_original, key_conflict]

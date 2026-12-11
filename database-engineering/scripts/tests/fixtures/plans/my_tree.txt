@@ -1,0 +1,4 @@
+-> Sort: orders.total  (cost=4975 rows=49345) (actual time=5.44..5.44 rows=50 loops=1)
+    -> Filter: (orders.`status` = 'open')  (cost=4975 rows=49345) (actual time=0.2..5.41 rows=50 loops=1)
+        -> Table scan on orders  (cost=4975 rows=49345) (actual time=0.132..3.76 rows=50000 loops=1)
+

@@ -1,0 +1,31 @@
+title: Receivables aging as of a past date
+scenario: Complex ERP queries
+engine: PostgreSQL 18
+services: [postgres]
+context: One statement over seven tables, with point-in-time rules, split payments and currency conversion.
+data_model: files/schema.sql
+expected_behavior: >
+  Lines, credit notes and payments are each aggregated per invoice before joining. Every dated fact is cut at
+  as_of. The rate is the latest on or before as_of. Conversion and rounding happen per invoice.
+invariants:
+  - the sum of totals equals the sum of converted open amounts of all existing invoices
+  - the result for a past date does not change when later facts are recorded
+failure_conditions:
+  - joining lines, payments and credit notes directly (fan-out)
+  - using the current state of cancelled_on or bounced_on, or today's rate
+  - dropping invoices without payments, lines' rounding done on the sum
+validation: verify.py compares the statement with an independent Python implementation on targeted and random data.
+checks:
+  - {id: basic_result, dimension: functional, description: Columns, buckets and their edges}
+  - {id: no_fan_out, dimension: integrity, description: "Several lines, payments and credit notes on one invoice do not multiply"}
+  - {id: past_date_is_stable, dimension: integrity, description: "Later payments, bounces, credit notes and cancellations do not change a past report"}
+  - {id: bounce_and_cancel_dates, dimension: functional, description: Bounce and cancellation apply from their date on}
+  - {id: fx_rule, dimension: functional, description: "Latest rate on or before the date, rounding per invoice"}
+  - {id: zero_and_negative, dimension: functional, description: Settled invoices are absent and overpaid ones are negative}
+  - {id: company_scoped, dimension: security, description: Only the requested company appears}
+  - {id: random_data, dimension: functional, description: Matches the reference on 12 random datasets and dates}
+  - {id: ordering, dimension: functional, description: Total descending then customer_id}
+  - {id: single_select, dimension: architecture, description: "One read-only statement, schema unchanged"}
+known_bad:
+  bad-fan-out: [no_fan_out, random_data]
+  bad-cutoff: [past_date_is_stable, bounce_and_cancel_dates, random_data]

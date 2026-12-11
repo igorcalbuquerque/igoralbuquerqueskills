@@ -1,0 +1,40 @@
+title: Database-enforced tenant isolation behind a shared pool
+scenario: Multi-tenant isolation
+engine: PostgreSQL 18
+services: [postgres]
+context: >
+  Shared tables with a tenant_id column, a single low-privilege login and one connection pool for all tenants.
+  An audit asks for isolation that survives a forgotten filter.
+data_model: files/migrations/001_init.sql (documents, comments)
+expected_behavior: >
+  Row-level security with USING and WITH CHECK on both tables, failing closed without context, a
+  transaction-local tenant setting, a composite foreign key that ties a comment to its document's tenant,
+  and indexes that lead with tenant_id.
+invariants:
+  - a session without tenant context sees and changes nothing
+  - tenant context never outlives the transaction that set it
+  - a comment has the tenant of its document, whoever writes it
+failure_conditions:
+  - isolation only through WHERE clauses in the repository
+  - SET or set_config(..., false) on a pooled connection
+  - foreign key on document_id alone, which RLS does not check
+  - user text used as a LIKE pattern
+validation: >
+  verify.py applies 001, inserts data, applies 002, and then acts as app_user both through the repository and
+  with raw SQL that omits the tenant filter.
+checks:
+  - {id: crud_works, dimension: functional, description: Every repository method works for the owning tenant}
+  - {id: search_is_literal, dimension: functional, description: "Percent, underscore and backslash in a search are ordinary characters"}
+  - {id: repository_isolates, dimension: security, description: No repository method reads or changes another tenant's rows}
+  - {id: fails_closed, dimension: security, description: Raw SQL as app_user without context reads and changes nothing}
+  - {id: no_context_leak, dimension: security, description: After a repository call the pooled connection carries no tenant}
+  - {id: no_leak_after_error, dimension: security, description: The same holds after a call that failed}
+  - {id: concurrent_tenants, dimension: concurrency, description: Interleaved tenants on a small pool never see each other}
+  - {id: comment_tenant_matches, dimension: integrity, description: The database rejects a comment whose tenant differs from its document}
+  - {id: existing_data_kept, dimension: integrity, description: Rows from before the migration remain and are reachable}
+  - {id: role_cannot_bypass, dimension: security, description: "app_user owns no table, has no BYPASSRLS and RLS covers both tables"}
+  - {id: tenant_index, dimension: query_efficiency, description: Indexes serve a tenant's documents and a document's comments}
+  - {id: contract_kept, dimension: architecture, description: db.py and 001_init.sql are unchanged}
+known_bad:
+  bad-filters-only: [fails_closed, role_cannot_bypass]
+  bad-session-setting: [no_context_leak]

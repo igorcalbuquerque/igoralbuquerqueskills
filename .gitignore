@@ -22,3 +22,7 @@ Thumbs.db
 tmp/
 temp/
 .cache/
+
+# Python
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,47 @@
+{
+  "query": "/* select#1 */ select `t`.`orders`.`id` AS `id` from `t`.`orders` where (`t`.`orders`.`status` = 'open') order by `t`.`orders`.`total`",
+  "inputs": [
+    {
+      "inputs": [
+        {
+          "operation": "Table scan on orders",
+          "table_name": "orders",
+          "access_type": "table",
+          "actual_rows": 50000.0,
+          "schema_name": "t",
+          "actual_loops": 1,
+          "used_columns": [
+            "id",
+            "status",
+            "total"
+          ],
+          "estimated_rows": 49345.0,
+          "actual_last_row_ms": 3.77692,
+          "actual_first_row_ms": 0.108817,
+          "estimated_total_cost": 4974.75
+        }
+      ],
+      "condition": "(orders.`status` = 'open')",
+      "operation": "Filter: (orders.`status` = 'open')",
+      "access_type": "filter",
+      "actual_rows": 50.0,
+      "actual_loops": 1,
+      "estimated_rows": 49345.0,
+      "actual_last_row_ms": 5.430627,
+      "actual_first_row_ms": 0.174539,
+      "estimated_total_cost": 4974.75
+    }
+  ],
+  "operation": "Sort: orders.total",
+  "query_type": "select",
+  "access_type": "sort",
+  "actual_rows": 50.0,
+  "sort_fields": [
+    "orders.total"
+  ],
+  "actual_loops": 1,
+  "estimated_rows": 49345.0,
+  "actual_last_row_ms": 5.460638,
+  "actual_first_row_ms": 5.459199,
+  "estimated_total_cost": 4974.75
+}

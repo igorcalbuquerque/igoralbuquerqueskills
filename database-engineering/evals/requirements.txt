@@ -1,0 +1,10 @@
+# Libraries the evaluated agent and the verifiers share. Same environment in both arms.
+psycopg[binary,pool]==3.3.10
+SQLAlchemy>=2.0.40,<3
+pymongo>=4.11,<5
+boto3>=1.37,<2
+redis>=6,<9
+neo4j>=5.28,<7
+clickhouse-connect>=0.8,<2
+pytest>=8,<10
+PyYAML>=6.0.2,<7
