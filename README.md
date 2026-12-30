@@ -20,6 +20,7 @@ These skills are practical, direct, and provider-agnostic. They do not depend on
 - `professor`: pragmatic, focused, ADHD-friendly teaching that explains topics with the simplicity of teaching a 7-year-old child.
 - `postmortem`: blameless incident postmortems with a sourced timeline, impact, root cause chain, and actions that change the system so the failure does not come back.
 - `dependency-upgrade`: library and tool upgrades in small verified steps, based on the real changelog, with the lockfile kept and a one-line rollback.
+- `pr`: pull request bodies that open with the change's intent (why, user impact, out of scope, task link), taken from the original request, then show the change, the evidence, and the merge risk.
 
 ## Installation
 
@@ -113,6 +114,7 @@ After installation, ask your assistant normally:
 - "Teach me this topic like I am 7 years old."
 - "Write the postmortem for yesterday's outage."
 - "Upgrade eslint to the latest major."
+- "Write the PR description for this branch."
 
 The assistant should choose the right skill when your request matches the skill description.
 
@@ -129,6 +131,7 @@ pragmatic-planning/SKILL.md
 professor/SKILL.md
 postmortem/SKILL.md
 dependency-upgrade/SKILL.md
+pr/SKILL.md
 ```
 
 ## Contributing
@@ -168,6 +171,7 @@ As skills foram escritas para serem práticas, diretas e independentes de proved
 - `professor`: ensino pragmático, focado e amigável para TDAH que explica assuntos com a simplicidade de ensinar uma criança de 7 anos.
 - `postmortem`: postmortem de incidente sem culpados, com linha do tempo baseada em fontes, impacto, cadeia de causa raiz e ações que mudam o sistema para a falha não voltar.
 - `dependency-upgrade`: atualização de bibliotecas e ferramentas em passos pequenos e verificados, baseada no changelog real, mantendo o lockfile e com rollback de uma linha.
+- `pr`: descrição de pull request que começa pela intenção da mudança (por quê, impacto para quem usa, fora do escopo, link da tarefa), tirada do pedido original, e depois mostra a mudança, as evidências e o risco do merge.
 
 ## Como Instalar
 
@@ -261,6 +265,7 @@ Depois da instalação, peça normalmente ao seu assistente:
 - "Me ensine este assunto como se eu tivesse 7 anos."
 - "Escreva o postmortem da queda de ontem."
 - "Atualize o eslint para a última major."
+- "Escreva a descrição do PR desta branch."
 
 O assistente deve escolher a skill certa quando o pedido combinar com a descrição dela.
 
@@ -277,6 +282,7 @@ pragmatic-planning/SKILL.md
 professor/SKILL.md
 postmortem/SKILL.md
 dependency-upgrade/SKILL.md
+pr/SKILL.md
 ```
 
 ## Contribuindo
